@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>金融监管处罚与许可查询</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;background:#f4f6fa;color:#1d2433}
+header{background:#0b2a5b;color:#fff;padding:18px 20px}header h1{margin:0;font-size:20px}header p{margin:6px 0 0;font-size:13px;opacity:.8}
+main{max-width:1180px;margin:0 auto;padding:16px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{border:0;padding:9px 18px;border-radius:6px;background:#dfe5f0;cursor:pointer;font-size:15px}
+.tabs button.on{background:#c8102e;color:#fff}
+form{background:#fff;padding:14px;border-radius:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:end;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+label{font-size:12px;color:#556;display:flex;flex-direction:column;gap:4px}
+input,select{padding:8px;border:1px solid #cfd6e3;border-radius:5px;font-size:14px}input[name=kw]{width:260px}
+form button{padding:9px 20px;border:0;border-radius:5px;background:#0b2a5b;color:#fff;font-size:14px;cursor:pointer}
+.sum{margin:14px 2px;font-size:14px}.sum b{color:#c8102e}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden;font-size:13px}
+th{background:#eef2f8;text-align:left;padding:9px;white-space:nowrap}td{padding:9px;border-top:1px solid #eef0f4;vertical-align:top;line-height:1.55}
+td.n{text-align:right;white-space:nowrap;font-weight:bold}a{color:#0b5bd3}
+.muted{color:#889}footer{font-size:12px;color:#889;text-align:center;padding:20px}
+@media(max-width:700px){input[name=kw]{width:100%}th:nth-child(5),td:nth-child(5){display:none}}
+</style></head><body>
+<header><h1>金融监管行政处罚与行政许可查询</h1><p id="meta">数据来源：国家金融监督管理总局官网公开信息</p></header>
+<main>
+<div class="tabs"><button id="t1" class="on" onclick="tab('penalty')">行政处罚</button><button id="t2" onclick="tab('license')">行政许可</button></div>
+<form id="f" onsubmit="go();return false">
+<label>关键词（机构/人名/事由，空格分隔）<input name="kw" placeholder="如：宁波银行 贷款"></label>
+<label>开始日期<input type="date" name="from"></label>
+<label>结束日期<input type="date" name="to"></label>
+<label>层级<select name="level"><option value="">全部</option><option>总局机关</option><option>监管局本级</option><option>监管分局本级</option></select></label>
+<label class="pen">最低罚没（万元）<input type="number" name="min" step="any" style="width:110px"></label>
+<label class="pen">排序<select name="sort"><option value="date">按日期</option><option value="amount">按金额</option></select></label>
+<button>查询</button>
+</form>
+<div class="sum" id="sum"></div>
+<table><thead id="th"></thead><tbody id="tb"></tbody></table>
+</main>
+<footer>本页仅整理官网公开信息，以官网原文为准。点击“原文”查看详情。</footer>
+<script>
+let cur='penalty';const E=s=>(s??'').toString().replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function tab(t){cur=t;t1.className=t=='penalty'?'on':'';t2.className=t=='license'?'on':'';document.querySelectorAll('.pen').forEach(e=>e.style.display=t=='penalty'?'':'none');go()}
+async function go(){
+ const p=new URLSearchParams(new FormData(f));sum.textContent='查询中…';tb.innerHTML='';
+ const r=await fetch('/api/'+cur+'?'+p);const d=await r.json();if(d.error){sum.textContent='出错：'+d.error;return}
+ if(cur=='penalty'){
+  sum.innerHTML=`共 <b>${d.summary.n}</b> 条处罚，罚没合计 <b>${d.summary.total}</b> 万元`+(d.summary.n>500?'（仅显示前 500 条）':'');
+  th.innerHTML='<tr><th>日期</th><th>当事人</th><th>违法违规事由</th><th>处罚内容</th><th>决定机关</th><th>罚没(万元)</th><th></th></tr>';
+  tb.innerHTML=d.rows.map(x=>`<tr><td>${E(x.date)}</td><td>${E(x.party)}</td><td>${E(x.violation)}</td><td>${E(x.punishment)}</td><td>${E(x.authority)}</td><td class="n">${x.fine_wan?E(x.fine_wan):'<span class=muted>-</span>'}</td><td><a href="${E(x.url)}" target="_blank" rel="noopener">原文</a></td></tr>`).join('');
+ }else{
+  sum.innerHTML=`共 <b>${d.summary.n}</b> 件行政许可公开信息`+(d.summary.n>500?'（仅显示前 500 条）':'');
+  th.innerHTML='<tr><th>日期</th><th>标题</th><th>层级</th><th></th></tr>';
+  tb.innerHTML=d.rows.map(x=>`<tr><td>${E(x.date)}</td><td>${E(x.title)}</td><td>${E(x.level)}</td><td><a href="${E(x.url)}" target="_blank" rel="noopener">原文</a></td></tr>`).join('');
+ }}
+fetch('/api/meta').then(r=>r.json()).then(m=>{meta.textContent=`数据来源：国家金融监督管理总局官网公开信息 · 已收录处罚 ${m.penalties} 条、文件 ${m.docs} 份 · 最新发布 ${(m.latest||'').slice(0,10)}`});
+go();
+</script></body></html>
